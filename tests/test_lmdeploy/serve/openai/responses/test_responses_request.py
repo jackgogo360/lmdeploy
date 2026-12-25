@@ -6,9 +6,10 @@ import json
 
 import pytest
 from openai.types.responses import ResponseFunctionToolCall
+from pydantic import ValidationError
 
 from lmdeploy.serve.openai.responses import ResponsesRequest
-from lmdeploy.serve.openai.responses.protocol import ResponseInputOutputItem
+from lmdeploy.serve.openai.responses.protocol import ResponseInputOutputItem, ResponsesResponse
 from lmdeploy.serve.openai.responses.request import (
     messages_from_input,
     openai_tools_from_responses,
@@ -574,3 +575,19 @@ def test_responses_rejects_unusable_reasoning_items(fields, error):
 
     with pytest.raises(ValueError, match=error):
         messages_from_input(request)
+
+
+@pytest.mark.parametrize('retention', ['in_memory', 'in-memory', '24h', None])
+def test_responses_accepts_prompt_cache_retention_values(retention):
+    request = ResponsesRequest(model='fake-model', input='hello', prompt_cache_retention=retention)
+    response = ResponsesResponse(id='resp_1', created_at=0, model='fake-model', prompt_cache_retention=retention)
+
+    assert request.prompt_cache_retention == retention
+    assert response.prompt_cache_retention == retention
+
+
+def test_responses_rejects_invalid_prompt_cache_retention():
+    with pytest.raises(ValidationError, match='prompt_cache_retention'):
+        ResponsesRequest(model='fake-model', input='hello', prompt_cache_retention='1h')
+    with pytest.raises(ValidationError, match='prompt_cache_retention'):
+        ResponsesResponse(id='resp_1', created_at=0, model='fake-model', prompt_cache_retention='1h')
