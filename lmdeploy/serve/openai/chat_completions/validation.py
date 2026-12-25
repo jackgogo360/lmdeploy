@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from lmdeploy.messages import PytorchEngineConfig
 from lmdeploy.serve.openai.protocol import ChatCompletionRequest
+from lmdeploy.serve.openai.utils import get_engine_vocab_size, validate_token_ids
 
 # Upper bound for `n` (number of choices). Each choice is a separate
 # engine.generate() call on the fan-out path, so cap to protect resources.
@@ -101,8 +102,10 @@ def check_request(request: ChatCompletionRequest,
             return 'image_data requires input_ids to be set when messages is empty.'
         if request.input_ids is None:
             return 'messages must not be empty unless input_ids is set.'
-        if len(request.input_ids) == 0:
-            return 'The input_ids must not be an empty list.'
+        vocab_size = get_engine_vocab_size(getattr(server_context, 'async_engine', None))
+        err = validate_token_ids(request.input_ids, vocab_size=vocab_size)
+        if err:
+            return err
 
     parser_cls = server_context.response_parser_cls
     if request.tool_choice == 'required' and not request.tools:

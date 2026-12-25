@@ -57,3 +57,28 @@ def maybe_filter_parallel_tool_calls(
             choice.delta.tool_calls, request.parallel_tool_calls)
 
     return choice
+
+
+def get_engine_vocab_size(async_engine) -> int | None:
+    """Return the engine vocabulary size when exposed as a positive int."""
+    engine = getattr(async_engine, 'engine', None)
+    vocab_size = getattr(engine, 'vocab_size', None)
+    if isinstance(vocab_size, int) and not isinstance(vocab_size, bool) and vocab_size > 0:
+        return vocab_size
+    return None
+
+
+def validate_token_ids(input_ids: list[int],
+                       vocab_size: int | None = None,
+                       field_name: str = 'input_ids') -> str:
+    """Validate that pre-tokenized IDs are non-negative ints within vocab_size."""
+    if not isinstance(input_ids, list) or len(input_ids) == 0:
+        return f'The {field_name} must not be an empty list.'
+    for idx, token_id in enumerate(input_ids):
+        if not isinstance(token_id, int) or isinstance(token_id, bool):
+            return f'The {field_name}[{idx}] must be an integer, got {token_id!r}.'
+        if token_id < 0:
+            return f'The {field_name}[{idx}] must be non-negative, got {token_id}.'
+        if vocab_size is not None and token_id >= vocab_size:
+            return f'The {field_name}[{idx}] ({token_id}) must be less than vocab_size ({vocab_size}).'
+    return ''

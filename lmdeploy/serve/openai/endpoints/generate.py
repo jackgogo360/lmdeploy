@@ -23,6 +23,7 @@ from lmdeploy.serve.openai.protocol import (
     GenerateReqMetaOutput,
     GenerateReqOutput,
 )
+from lmdeploy.serve.openai.utils import get_engine_vocab_size, validate_token_ids
 from lmdeploy.serve.utils.request_cleanup import with_request_cleanup
 from lmdeploy.serve.utils.server_utils import validate_json_request
 
@@ -84,8 +85,11 @@ def check_request(request: GenerateReqInput, server_context) -> str:
     if request.prompt is not None and request.prompt == '':
         return 'The prompt must not be an empty string'
 
-    if request.input_ids is not None and len(request.input_ids) == 0:
-        return 'The input_ids must not be an empty list'
+    if request.input_ids is not None:
+        vocab_size = get_engine_vocab_size(getattr(server_context, 'async_engine', None))
+        err = validate_token_ids(request.input_ids, vocab_size=vocab_size)
+        if err:
+            return err
 
     if request.max_tokens is not None and request.max_tokens < 0:
         return f'The max_tokens {request.max_tokens!r} must be non-negative.'

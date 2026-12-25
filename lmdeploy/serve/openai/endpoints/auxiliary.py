@@ -16,6 +16,7 @@ from lmdeploy.serve.openai.protocol import (
     PPLResponse,
     UsageInfo,
 )
+from lmdeploy.serve.openai.utils import get_engine_vocab_size, validate_token_ids
 from lmdeploy.serve.utils.server_utils import validate_json_request
 
 
@@ -91,9 +92,18 @@ def register(router: APIRouter, server_context) -> None:
                 input_ids = [
                     async_engine.tokenizer.encode(p) for p in request_input
                 ]
-            elif isinstance(request_input[0], int):  # list[int]
+            elif isinstance(request_input[0], int) and not isinstance(request_input[0], bool):  # list[int]
+                vocab_size = get_engine_vocab_size(async_engine)
+                err = validate_token_ids(request_input, vocab_size=vocab_size, field_name='input')
+                if err:
+                    return create_error_response(HTTPStatus.BAD_REQUEST, err)
                 input_ids = [request_input]
             elif isinstance(request_input[0], list):  # list[list[int]]
+                vocab_size = get_engine_vocab_size(async_engine)
+                for seq_idx, seq in enumerate(request_input):
+                    err = validate_token_ids(seq, vocab_size=vocab_size, field_name=f'input[{seq_idx}]')
+                    if err:
+                        return create_error_response(HTTPStatus.BAD_REQUEST, err)
                 input_ids = request_input
             else:
                 return create_error_response(
@@ -138,11 +148,15 @@ def register(router: APIRouter, server_context) -> None:
         # tokenizer.encode, otherwise the token ids are used as-is
         if isinstance(request_input, str):
             input_ids = async_engine.tokenizer.encode(request_input)
+            if not input_ids:
+                return create_error_response(HTTPStatus.BAD_REQUEST,
+                                             'Input must not be empty.')
         else:
+            vocab_size = get_engine_vocab_size(async_engine)
+            err = validate_token_ids(request_input, vocab_size=vocab_size, field_name='input')
+            if err:
+                return create_error_response(HTTPStatus.BAD_REQUEST, err)
             input_ids = request_input
-        if not input_ids:
-            return create_error_response(HTTPStatus.BAD_REQUEST,
-                                         'Input must not be empty.')
 
         try:
             ppl = await async_engine.async_get_ppl(input_ids)
