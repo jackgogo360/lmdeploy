@@ -1,5 +1,6 @@
 # Copyright (c) OpenMMLab. All rights reserved.
 import enum
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -287,6 +288,10 @@ class GenerationConfig:
         assert self.temperature >= 0 and self.temperature <= 2  # [0,2]
         assert 0 <= self.min_p <= 1, \
             f'min_p should be in range [0, 1], but found {self.min_p}'
+        if isinstance(self.repetition_penalty, bool) or not (
+                math.isfinite(self.repetition_penalty) and self.repetition_penalty > 0):
+            raise ValueError(
+                f'repetition_penalty must be a finite positive value, but found {self.repetition_penalty}')
         if type(self.routed_experts_start_len) is not int or self.routed_experts_start_len < 0:
             raise ValueError('routed_experts_start_len must be a non-negative integer')
         if self.logprob_start_len < -1:

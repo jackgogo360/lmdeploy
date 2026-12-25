@@ -37,6 +37,34 @@ def test_generation_config_rejects_top_k_below_minus_one(top_k):
         GenerationConfig(top_k=top_k)
 
 
+@pytest.mark.parametrize('value', [float('nan'), float('inf'), float('-inf'), 0.0, -1.0, True])
+def test_generation_config_rejects_invalid_repetition_penalty(value):
+    with pytest.raises(ValueError, match='repetition_penalty'):
+        GenerationConfig(repetition_penalty=value)
+
+
+@pytest.mark.parametrize('bad_value', [float('nan'), float('inf'), float('-inf')])
+def test_sampling_param_sanitizes_non_finite_sampling_values(bad_value):
+    config = GenerationConfig()
+    config.top_p = bad_value
+    config.min_p = bad_value
+    config.temperature = bad_value
+    config.repetition_penalty = bad_value
+
+    param = SamplingParam.from_gen_config(config)
+    assert param.top_p == 1.0
+    assert param.min_p == 0.0
+    assert param.temperature == 1.0
+    assert param.repetition_penalty == 1.0
+
+
+def test_sampling_param_sanitizes_bool_repetition_penalty():
+    config = GenerationConfig()
+    config.repetition_penalty = True
+    param = SamplingParam.from_gen_config(config)
+    assert param.repetition_penalty == 1.0
+
+
 def test_input_logprobs_contract_and_sampling_conversion():
     assert GenerationConfig().logprob_start_len == -1
 
