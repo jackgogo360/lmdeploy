@@ -1219,11 +1219,23 @@ class QuantizationConfig:
     hf_quant_config: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
-        """Validate quantization scope."""
+        """Validate quantization config."""
         if self.fp8_quant_scope not in {None, 'moe_only'}:
             raise ValueError(f'Unsupported fp8 quant scope: {self.fp8_quant_scope}')
         if self.fp8_quant_scope is not None and self.quant_method != 'fp8':
             raise ValueError('fp8_quant_scope is only supported for fp8 quantization.')
+        if self.quant_method == 'fp8' and self.weight_block_size is not None:
+            is_valid_pair = (
+                isinstance(self.weight_block_size, (list, tuple))
+                and len(self.weight_block_size) == 2
+                and all(isinstance(v, int) and not isinstance(v, bool) for v in self.weight_block_size)
+                and tuple(self.weight_block_size) == (128, 128)
+            )
+            if not is_valid_pair:
+                raise ValueError(
+                    f'Unsupported fp8 weight_block_size: {self.weight_block_size!r}; '
+                    'only (128, 128) is supported.'
+                )
 
     @classmethod
     def from_config(cls, hf_config: Any):
